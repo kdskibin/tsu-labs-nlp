@@ -184,7 +184,7 @@ def find_pairs(text: str, morph: pymorphy3.MorphAnalyzer) -> list[Pair]:
 
             for index in range(len(group) - 1):
                 # Дедупликация по паре лемм: падежная омонимия дает один и тот же результат дважды.
-                seen= set()
+                seen = set()
 
                 for first in analyses[index]:
                     for second in analyses[index + 1]:
