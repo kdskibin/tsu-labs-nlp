@@ -758,7 +758,6 @@ class GuruLogitsProcessor(LogitsProcessor):
         elif kind == "claim":
             self.stats.claims += 1
 
-    # -- основной вызов -------------------------------------------------------
 
     def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
         if self._prompt_len is None:
