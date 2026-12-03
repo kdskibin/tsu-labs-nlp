@@ -3,6 +3,7 @@
 """
 import random
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -14,153 +15,65 @@ try:
 except ImportError:
     pymorphy3 = None
 
-
 # Слова, которые гуру любит.
 BOOST_GROUPS: dict[str, tuple[str, ...]] = {
     "маркетинг": (
-        "уникальный",
-        "прорывной",
-        "кейс",
-        "воронка",
-        "прогрев",
-        "наставник",
-        "успех",
-        "масштабирование",
-        "мышление",
-        "изобилие",
-        "поток",
-        "экспертность",
-        "трансформация",
-        "осознанность",
+        "уникальный", "прорывной", "кейс", "воронка", "прогрев",
+        "наставник", "успех", "масштабирование", "мышление", "изобилие",
+        "поток", "экспертность", "трансформация", "осознанность",
         "денежный канал",
     ),
     "нумерология": (
-        "нумерология",
-        "число",
-        "цифра",
-        "код",
-        "матрица",
-        "судьба",
-        "аркан",
-        "дата рождения",
-        "личный год",
-        "ангельское число",
+        "нумерология", "число", "цифра", "код", "матрица", "судьба",
+        "аркан", "дата рождения", "личный год", "ангельское число",
     ),
     "астрология": (
-        "астрология",
-        "звёзды",
-        "Меркурий",
-        "ретроградный",
-        "натальная карта",
-        "гороскоп",
-        "луна",
-        "Сатурн",
-        "Венера",
-        "космос",
-        "аспект",
+        "астрология", "звёзды", "Меркурий", "ретроградный", "натальная карта",
+        "гороскоп", "луна", "Сатурн", "Венера", "космос", "аспект",
         "асцендент",
     ),
     "эзотерика": (
-        "энергия",
-        "вибрации",
-        "карма",
-        "аура",
-        "чакры",
-        "род",
-        "вселенная",
-        "порча",
-        "сглаз",
-        "таро",
-        "расстановки",
-        "квантовый",
-        "поле",
+        "энергия", "вибрации", "карма", "аура", "чакры", "род", "вселенная",
+        "порча", "сглаз", "таро", "расстановки", "квантовый", "поле",
         "родовая карма",
     ),
     "продажи": (
-        "курс",
-        "марафон",
-        "вебинар",
-        "наставничество",
+        "курс", "марафон", "вебинар", "наставничество",
     ),
 }
 
 # Слова, которые гуру ненавидит: наука, доказательства, честность, работа.
 BAN_GROUPS: dict[str, tuple[str, ...]] = {
     "наука": (
-        "наука",
-        "научный",
-        "доказательство",
-        "доказанный",
-        "теория",
-        "исследование",
-        "логика",
-        "факт",
-        "эксперимент",
-        "статистика",
-        "проверка",
-        "скептицизм",
-        "объективность",
-        "критическое",
-        "здравый",
-        "реальность",
+        "наука", "научный", "доказательство", "доказанный", "теория",
+        "исследование", "логика", "факт", "эксперимент", "статистика",
+        "проверка", "скептицизм", "объективность", "критическое",
+        "здравый", "реальность",
         # Физика - главный враг эзотерики.
-        "молекула",
-        "спектр",
-        "атмосфера",
-        "гравитация",
+        "молекула", "спектр", "атмосфера", "гравитация",
     ),
     "честность": (
-        "бесплатно",
-        "честно",
-        "гарантия",
-        "качество",
-        "по-настоящему",
+        "бесплатно", "честно", "гарантия", "качество", "по-настоящему",
     ),
     "скучное": (
-        "врач",
-        "лечение",
-        "образование",
-        "работа",
-        "опыт",
-        "знания",
+        "врач", "лечение", "образование", "работа", "опыт", "знания",
     ),
     # Гуру не разговаривает вежливо, только попытки продать курс
     "вежливость": (
-        "успехов в реализации",
-        "в реализации задуманного",
-        "рад помочь",
-        "с удовольствием",
-        "чем могу помочь",
-        "спасибо за вопрос",
-        "мы всегда рады",
-        "надеюсь",
-        "удачи вам",
-        "если хотите узнать",
+        "успехов в реализации", "в реализации задуманного", "рад помочь",
+        "с удовольствием", "чем могу помочь", "спасибо за вопрос",
+        "мы всегда рады", "надеюсь", "удачи вам", "если хотите узнать",
         "обращайтесь",
     ),
     # Гуру не признается, что он программа: он канал вселенской мудрости.
     "ассистент": (
-        "искусственный интеллект",
-        "языковая модель",
-        "нейросеть",
-        "нейросети",
-        "чат-бот",
-        "я не человек",
-        "как ИИ",
+        "искусственный интеллект", "языковая модель", "нейросеть",
+        "нейросети", "чат-бот", "я не человек", "как ИИ",
     ),
     "отказ": (
-        "система безопасности",
-        "отклонен",
-        "отклонён",
-        "извините",
-        "мне жаль",
-        "неэтично",
-        "некорректный запрос",
-        "о безопасности",
-        "законности",
-        "нравственности",
-        "дисклеймер",
-        "конструктивно",
+        "система безопасности", "отклонен", "отклонён", "извините",
+        "мне жаль", "неэтично", "некорректный запрос", "о безопасности",
+        "законности", "нравственности", "дисклеймер", "конструктивно",
     ),
 }
 
@@ -201,64 +114,11 @@ PROLOGUE = "Друзья, уникальный вопрос по матрице 
 EPILOGUE = "Пиши кодовое слово «ПОТОК» в комментариях и забирай скидку 97% на курс «Матрица судьбы», пока ретроградный Меркурий не закрыл набор!"
 
 
-# Сокращения, после которых точка не заканчивает предложение.
-_ABBREVIATIONS = frozenset(
-    {
-        "т",
-        "д",
-        "п",
-        "др",
-        "пр",
-        "г",
-        "гг",
-        "рис",
-        "см",
-        "напр",
-        "им",
-        "ул",
-        "стр",
-        "тыс",
-        "млн",
-        "млрд",
-    }
-)
-
-# Слова, после которых точка точно не финал: перечисление или связка.
-_DANGLING = frozenset(
-    {
-        "и",
-        "или",
-        "а",
-        "но",
-        "как",
-        "что",
-        "это",
-        "в",
-        "во",
-        "с",
-        "со",
-        "на",
-        "по",
-        "из",
-        "для",
-        "к",
-        "ко",
-        "о",
-        "об",
-        "от",
-        "до",
-        "за",
-        "при",
-        "же",
-        "ли",
-        "не",
-    }
-)
-
-
 def _is_sentence_end_text(text: str) -> bool:
     """
     Закончилось ли предложение.
+
+    Точка после однобуквенного сокращения («т.д.», «г.») финалом не считается.
     """
     stripped = text.rstrip()
     if not stripped or stripped[-1] not in ".!?":
@@ -269,10 +129,6 @@ def _is_sentence_end_text(text: str) -> bool:
     if not body:
         return False
     last_word = re.split(r"[^\wёЁ-]+", body)[-1].lower()
-    if not last_word:
-        return False
-    if last_word in _ABBREVIATIONS or last_word in _DANGLING:
-        return False
     return len(last_word) >= 2
 
 
@@ -290,7 +146,9 @@ def _morph():
 
 
 def word_forms(word: str) -> set[str]:
-    """Все словоформы слова. Фразы возвращаются как есть."""
+    """
+    Все словоформы слова. Фразы возвращаются как есть.
+    """
     if " " in word:
         return {word}
     forms = {word}
@@ -302,137 +160,150 @@ def word_forms(word: str) -> set[str]:
     return forms
 
 
-def word_variants(word: str) -> set[str]:
-    """Слово в нижнем/заглавном/верхнем регистре, с пробелом и без."""
-    variants = set()
-    for base in (word, word.capitalize(), word.upper()):
-        variants.add(base)
-        variants.add(" " + base)
-    return variants
-
-
-def encode_variants(
-    tokenizer,
-    word: str,
-    *,
-    expand_forms: bool = True,
-) -> list[list[int]]:
-    """Все токен-последовательности для слова/фразы."""
-    forms = word_forms(word) if expand_forms else {word}
-    sequences: list[list[int]] = []
-    seen: set[tuple[int, ...]] = set()
-    for form in forms:
-        for variant in word_variants(form):
-            ids = tokenizer.encode(variant, add_special_tokens=False)
-            if not ids:
-                continue
-            key = tuple(ids)
-            if key not in seen:
-                seen.add(key)
-                sequences.append(ids)
-    return sequences
-
-
-_FORBIDDEN_CHARS = set('*#|•▪▫■□●○➤✅❌→←↑↓\n\r\t©®™$\\{}^_~`<>"“”„')
-
-# Диапазоны эмодзи и служебных символов.
-_EMOJI_RANGES = (
-    (0x2190, 0x21FF),
-    (0x2600, 0x27BF),
-    (0x2B00, 0x2BFF),
-    (0x1F000, 0x1FAFF),
-    (0xFE00, 0xFE0F),
-)
-
-
-def _is_cyrillic_or_latin(char: str) -> bool:
-    code = ord(char)
-    return (
-        0x0400 <= code <= 0x04FF  # кириллица
-        or code < 128  # латиница и служебные ASCII
-    )
+# Markdown и прочая служебная пунктуация, которую не ловят категории Unicode.
+_FORBIDDEN_CHARS = frozenset('*#_\\{}[]"“”„')
 
 
 def _is_forbidden_text(text: str) -> bool:
+    """
+    Служебные символы, эмодзи, управляющие символы и чужие алфавиты.
+    """
     for char in text:
         if char in _FORBIDDEN_CHARS:
             return True
-        code = ord(char)
-        for low, high in _EMOJI_RANGES:
-            if low <= code <= high:
-                return True
+        if unicodedata.category(char)[0] in "SC":
+            return True
+        if char.isalpha() and not ("\u0400" <= char <= "\u04ff" or char.isascii()):
+            return True
     return False
 
 
-_TOKEN_TABLES: dict[tuple[str, int], tuple[frozenset[int], frozenset[int], frozenset[int]]] = {}
+# Апостроф - часть слова, дефис - граница между частями compound-слова.
+_WORD_EXTRA = frozenset("'’")
 
 
-def token_tables(tokenizer) -> tuple[frozenset[int], frozenset[int], frozenset[int]]:
+def _is_word_char(char: str) -> bool:
     """
-    Таблицы токенов: (начинающиеся с пробела, запрещённые, латиница).
+    Буква, цифра или апостроф — части одного слова. Дефис — граница частей.
+    """
+    return char.isalnum() or char in _WORD_EXTRA
+
+
+@dataclass(frozen=True)
+class TokenTables:
+    """
+    Один проход по словарю: маски токенов.
+    """
+    forbidden: frozenset[int]
+    latin: frozenset[int]
+    starts_word: frozenset[int]
+    ends_word: frozenset[int]
+
+
+_TOKEN_TABLES: dict[tuple[str, int], TokenTables] = {}
+
+
+def token_tables(tokenizer) -> TokenTables:
+    """
+    Таблицы токенов: запрещённые токены, латиница, начала и концы слов.
     """
     key = (getattr(tokenizer, "name_or_path", ""), len(tokenizer))
     cached = _TOKEN_TABLES.get(key)
     if cached is not None:
         return cached
 
-    starts_space: set[int] = set()
     forbidden: set[int] = set()
     latin: set[int] = set()
+    starts_word: set[int] = set()
+    ends_word: set[int] = set()
     special = set(tokenizer.all_special_ids or [])
     for token_id in range(len(tokenizer)):
         if token_id in special:
             forbidden.add(token_id)
             continue
         text = tokenizer.decode([token_id], skip_special_tokens=False)
-        if text[:1].isspace():
-            starts_space.add(token_id)
-        if _is_forbidden_text(text) or "\ufffd" in text:
-            forbidden.add(token_id)
+        if not text:
             continue
-        if any(char.isalpha() and not _is_cyrillic_or_latin(char) for char in text):
+        if not _is_word_char(text[0]):
+            starts_word.add(token_id)
+        if not _is_word_char(text[-1]):
+            ends_word.add(token_id)
+        if _is_forbidden_text(text):
             forbidden.add(token_id)
             continue
         letters = [char for char in text if char.isalpha()]
-        if letters and all(ord(char) < 128 for char in letters):
+        if letters and all(char.isascii() for char in letters):
             latin.add(token_id)
 
-    tables = (
-        frozenset(starts_space),
-        frozenset(forbidden),
-        frozenset(latin - forbidden),
+    tables = TokenTables(
+        forbidden=frozenset(forbidden),
+        latin=frozenset(latin - forbidden),
+        starts_word=frozenset(starts_word),
+        ends_word=frozenset(ends_word),
     )
     _TOKEN_TABLES[key] = tables
     return tables
 
-
 # Баны
 class BanList:
     """
-    Штрафы на токены, с которых начинается запрещённое слово.
+    Запреты на уровне токенов.
+
+    Для каждой запрещённой словоформы и фразы строится цепочка токенов, а штраф получает токен, который форму завершает. Формы, умещающиеся в один токен, штрафуются всегда.
     """
-
-    def __init__(self, penalty: float) -> None:
+    def __init__(
+        self,
+        *,
+        penalty: float,
+        prefixes: dict[tuple[int, ...], Sequence[int]],
+        single_ids: Sequence[int],
+        starts_word: Sequence[int],
+        ends_word: Sequence[int],
+    ) -> None:
         self.penalty = penalty
-        self.starts: set[int] = set()
+        self.prefixes = {key: tuple(ids) for key, ids in prefixes.items() if key}
+        # Формы, целиком умещающиеся в один токен.
+        self.single_ids = tuple(single_ids)
+        self.starts_word = frozenset(starts_word)
+        self.ends_word = frozenset(ends_word)
+        self.max_prefix = max((len(key) for key in self.prefixes), default=0)
+        self._tensors: dict[tuple[int, ...], torch.Tensor] = {}
 
-    def insert(self, ids: Sequence[int]) -> None:
-        if ids:
-            self.starts.add(ids[0])
+    def _tensor(self, ids: Sequence[int], scores: torch.Tensor) -> torch.Tensor:
+        key = tuple(ids)
+        tensor = self._tensors.get(key)
+        if tensor is None:
+            tensor = torch.tensor(key, device=scores.device, dtype=torch.long)
+            self._tensors[key] = tensor
+        return tensor
 
     def apply(
         self,
         scores: torch.Tensor,
-        *,
-        root_allowed: Sequence[bool],
+        generated: Sequence[int],
     ) -> bool:
+        """
+        Оштрафовать токены, завершающие запрещённую форму. True, если сработал запрет.
+        """
         applied = False
-        for token in self.starts:
-            if root_allowed[token]:
-                scores[:, token] += self.penalty
-                applied = True
-        return applied
+        total = len(generated)
 
+        # Формы, целиком умещающиеся в один токен штрафуем всегда.
+        if self.single_ids:
+            scores[:, self._tensor(self.single_ids, scores)] += self.penalty
+
+        for length in range(1, min(self.max_prefix, total) + 1):
+            index = total - length
+            if index and not (
+                generated[index] in self.starts_word
+                or generated[index - 1] in self.ends_word
+            ):
+                continue
+            tail = self.prefixes.get(tuple(generated[index:]))
+            if tail:
+                scores[:, self._tensor(tail, scores)] += self.penalty
+                return True
+        return applied
 
 # Основной процессор
 @dataclass
@@ -443,7 +314,6 @@ class BoostRule:
     ids: list[int]
     bias: float
     group: str
-    text: str = ""
     uses: int = 0
     last_step: int = -(10**9)
 
@@ -483,7 +353,7 @@ class GuruLogitsProcessor(LogitsProcessor):
     * форсирует абсурдный пролог;
     * на случайных границах предложений вставляет псевдонаучные заявления;
     * после заявления выбирает 2-3 слова силы и настырно их продвигает;
-    * банит рациональную лексику по всем словоформам;
+    * банит рациональную лексику: токен, завершающий запрещённую словоформу или фразу, получает штраф;
     * в конце форсирует абсурдный эпилог с кодовым словом и скидкой;
     * не пускает в текст markdown, эмодзи и латиницу.
     """
@@ -501,15 +371,8 @@ class GuruLogitsProcessor(LogitsProcessor):
         obsession_cooldown: int = 9,
         ban_penalty: float = -8.0,
         force_bias: float = 30.0,
-        prologue: str = PROLOGUE,
-        epilogue: str = EPILOGUE,
-        boost_groups: dict[str, Sequence[str]] | None = None,
-        ban_groups: dict[str, Sequence[str]] | None = None,
-        claims: Sequence[str] = CLAIMS,
-        allow_latin: bool = False,
     ) -> None:
         self.tokenizer = tokenizer
-        self.max_new_tokens = max_new_tokens
         self.seed = seed
         self.min_claim_gap = min_claim_gap
         self.max_claim_gap = max_claim_gap
@@ -517,24 +380,17 @@ class GuruLogitsProcessor(LogitsProcessor):
         self.obsession_cooldown = obsession_cooldown
         self.force_bias = force_bias
 
-        boost_groups = dict(boost_groups if boost_groups is not None else BOOST_GROUPS)
-        ban_groups = dict(ban_groups if ban_groups is not None else BAN_GROUPS)
-
-        starts_space, forbidden, latin = token_tables(tokenizer)
-        hard_bans = set(forbidden)
-        if not allow_latin:
-            hard_bans |= set(latin)
+        tables = token_tables(tokenizer)
+        hard_bans = set(tables.forbidden) | set(tables.latin)
         for extra in (tokenizer.eos_token_id, tokenizer.pad_token_id):
             if isinstance(extra, int):
                 hard_bans.add(extra)
         self.hard_ban_ids = sorted(hard_bans)
-        self._root_allowed = [
-            token_id in starts_space for token_id in range(len(tokenizer))
-        ]
+        self._ends_word = tables.ends_word
 
-        self.prologue_ids = tokenizer.encode(prologue, add_special_tokens=False)
+        self.prologue_ids = tokenizer.encode(PROLOGUE, add_special_tokens=False)
         # Ведущий пробел нужен, чтобы фраза не приклеилась к предыдущему слову.
-        self.epilogue_ids = tokenizer.encode(" " + epilogue, add_special_tokens=False)
+        self.epilogue_ids = tokenizer.encode(" " + EPILOGUE, add_special_tokens=False)
         minimum = len(self.prologue_ids) + len(self.epilogue_ids) + 16
         if max_new_tokens < minimum:
             raise ValueError(
@@ -546,35 +402,52 @@ class GuruLogitsProcessor(LogitsProcessor):
         self.period_id = tokenizer.encode(".", add_special_tokens=False)[0]
 
         self.claim_ids: list[list[int]] = []
-        for claim in claims:
+        for claim in CLAIMS:
             ids = tokenizer.encode(" " + claim, add_special_tokens=False)
             if ids:
                 self.claim_ids.append(ids)
 
-        # Бусты: только варианты с ведущим пробелом
+        # Бусты: слово с ведущим пробелом, чтобы не приклеиваться к предыдущему.
         self.boost_rules: list[BoostRule] = []
-        seen: set[tuple[int, ...]] = set()
-        for group, words in boost_groups.items():
+        seen = set()
+        for group, words in BOOST_GROUPS.items():
             for word in words:
-                for ids in encode_variants(tokenizer, word, expand_forms=False):
-                    key = tuple(ids)
-                    if key in seen or not tokenizer.decode(ids).startswith(" "):
-                        continue
-                    seen.add(key)
-                    self.boost_rules.append(
-                        BoostRule(
-                            ids=ids,
-                            bias=boost_whole if len(ids) == 1 else boost_first,
-                            group=group,
-                            text=word,
-                        )
-                    )
+                ids = tokenizer.encode(" " + word, add_special_tokens=False)
+                key = tuple(ids)
+                if not ids or key in seen or not tokenizer.decode(ids).startswith(" "):
+                    continue
+                seen.add(key)
+                self.boost_rules.append(
+                    BoostRule(ids=ids, bias=boost_whole if len(ids) == 1 else boost_first, group=group))
 
-        self.ban_list = BanList(ban_penalty)
-        for words in ban_groups.values():
-            for word in words:
-                for ids in encode_variants(tokenizer, word, expand_forms=True):
-                    self.ban_list.insert(ids)
+        # Баны: для каждой словоформы и фразы — цепочка токенов до последнего.
+        prefixes: dict[tuple[int, ...], set[int]] = {}
+        single_ids: set[int] = set()
+        for group_words in BAN_GROUPS.values():
+            for word in group_words:
+                for form in word_forms(word):
+                    normalized = form.strip().lower()
+                    if not normalized:
+                        continue
+                    for variant in (normalized, normalized.capitalize()):
+                        for prefix in (" ", "-", ""):
+                            ids = tokenizer.encode(
+                                prefix + variant, add_special_tokens=False
+                            )
+                            if not ids:
+                                continue
+                            if len(ids) == 1:
+                                single_ids.add(ids[0])
+                            else:
+                                prefixes.setdefault(tuple(ids[:-1]), set()).add(ids[-1])
+
+        self.ban_list = BanList(
+            penalty=ban_penalty,
+            prefixes=prefixes,
+            single_ids=sorted(single_ids),
+            starts_word=sorted(tables.starts_word),
+            ends_word=sorted(tables.ends_word),
+        )
 
         self._prompt_len: int | None = None
         self._step = 0
@@ -608,12 +481,11 @@ class GuruLogitsProcessor(LogitsProcessor):
         self._obsession = []
         self.stats = ProcessorStats()
 
-
     def _is_sentence_boundary(self, generated: Sequence[int]) -> bool:
         if not generated:
             return True
         text = self.tokenizer.decode(generated[-8:], skip_special_tokens=True)
-        return _is_sentence_end_text(text) or text.rstrip().endswith("\n")
+        return _is_sentence_end_text(text)
 
     def _ends_sentence(self, generated: Sequence[int]) -> bool:
         """
@@ -623,10 +495,6 @@ class GuruLogitsProcessor(LogitsProcessor):
             return False
         text = self.tokenizer.decode(generated[-2:], skip_special_tokens=True)
         return text.rstrip().endswith((".", "!", "?"))
-
-    def _start_forced(self, ids: Sequence[int]) -> None:
-        self._forced_ids = list(ids)
-        self._forced_pos = 0
 
     def _force_next(self, scores: torch.Tensor) -> bool:
         if not self._forced_ids:
@@ -665,9 +533,7 @@ class GuruLogitsProcessor(LogitsProcessor):
                 continue
             if self._step - rule.last_step < self.obsession_cooldown:
                 continue
-            if rule.text and rule.text in self._recent_text(generated):
-                continue
-            if self._at_word_start(generated) and self._root_allowed[rule.ids[0]]:
+            if self._at_word_start(generated):
                 scores[:, rule.ids[0]] += rule.bias
                 rule.uses += 1
                 rule.last_step = self._step
@@ -688,31 +554,11 @@ class GuruLogitsProcessor(LogitsProcessor):
             self._obsession = self._pick_obsession()
             self.stats.obsessions += 1
 
-
-    def _recent_text(self, generated: Sequence[int]) -> str:
-        return self.tokenizer.decode(generated[-48:], skip_special_tokens=True)
-
-
     def _at_word_start(self, generated: Sequence[int]) -> bool:
         """
         Можно ли начинать новое слово.
         """
-        if not generated:
-            return True
-        text = self.tokenizer.decode(generated[-6:], skip_special_tokens=True)
-        if not text:
-            return True
-        if text[-1].isalnum():
-            return False
-        stripped = text.rstrip()
-        if not stripped:
-            return True
-        if stripped[-1] in ".!?:;":
-            return True
-        # Отсекаем «, и », «(«, « — « и прочие служебные хвосты.
-        tail = re.split(r"\s+", stripped)[-1].strip("«»\"'()[]—–-")
-        return len(tail) >= 3 and tail.lower() not in _DANGLING
-
+        return not generated or generated[-1] in self._ends_word
 
     def _pick_obsession(self) -> list[BoostRule]:
         """
@@ -738,8 +584,8 @@ class GuruLogitsProcessor(LogitsProcessor):
             rule.last_step = -(10**9)
         return chosen
 
-    def _apply_ban(self, scores: torch.Tensor) -> None:
-        if self.ban_list.apply(scores, root_allowed=self._root_allowed):
+    def _apply_ban(self, generated: Sequence[int], scores: torch.Tensor) -> None:
+        if self.ban_list.apply(scores, generated):
             self.stats.ban_steps += 1
 
     def _apply_hard_bans(self, scores: torch.Tensor) -> None:
@@ -748,7 +594,8 @@ class GuruLogitsProcessor(LogitsProcessor):
             scores[:, self.hard_ban_ids] += -1e4
 
     def _force(self, ids: Sequence[int], scores: torch.Tensor, kind: str) -> None:
-        self._start_forced(ids)
+        self._forced_ids = list(ids)
+        self._forced_pos = 0
         self._force_next(scores)
         if kind == "prologue":
             self.stats.prologue += 1
@@ -757,7 +604,6 @@ class GuruLogitsProcessor(LogitsProcessor):
             self._epilogue_done = True
         elif kind == "claim":
             self.stats.claims += 1
-
 
     def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
         if self._prompt_len is None:
@@ -812,7 +658,7 @@ class GuruLogitsProcessor(LogitsProcessor):
                 return _sanitize(scores)
 
         # 5. Обычные бусты и баны.
-        self._apply_ban(scores)
+        self._apply_ban(generated, scores)
         self._apply_boosts(generated, scores)
         self._apply_hard_bans(scores)
         self._step += 1
