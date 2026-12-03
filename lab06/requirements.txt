@@ -1,0 +1,6 @@
+langchain
+langchain-openai
+langgraph
+httpx
+beautifulsoup4
+python-dotenv
