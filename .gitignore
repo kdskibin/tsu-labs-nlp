@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+.venv*/
 venv/
 
 .ipynb_checkpoints/
@@ -10,3 +11,6 @@ venv/
 *.pdf
 *.ignore.*
 .env
+
+# Большая модель word2vec для лабораторной 2
+cbow.txt
