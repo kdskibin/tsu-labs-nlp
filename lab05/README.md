@@ -25,7 +25,12 @@
 
 ## Запуск
 
-Из корня репозитория:
+Установка зависимостей из корня репозитория:
+
+python3 -m pip install -r lab05/requirements.txt
+
+
+Затем из корня репозитория:
 
 export HF_HOME=/path/to/hugging_face
 python3 -m lab05.lab05 --prompt "Почему небо голубое?"
